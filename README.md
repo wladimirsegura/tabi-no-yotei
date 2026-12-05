@@ -1,4 +1,4 @@
-# tabi-no-yotei（みんなの予定表）
+# tabi-no-yotei（旅の予定）
 
 スマホで使える、共有できるシンプルな予定表です。1ファイル（`index.html`）で、claude.ai の Artifact として公開して使います。
 

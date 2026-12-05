@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みんなの予定表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた手帳。毎日スマホで開く道具なので、静かで迷わない。
+   IDEA: 紙の週間手帳 — 上に一週間の帯、下にその日の時刻が大きくぶら下がるリスト。
+   PICTURE: 予定リストそのもの。左に大きな時刻、右に内容。朱色の印が「今日」。
+   COLOUR and TYPE: 和紙の白 #fbfaf6 と墨 #1c1b19、朱 #d9381e を一点、藍 #24406b を「自分だけ」に。Zen Kaku Gothic New。
+   LAYOUT: 一列。週の帯 → 日のリスト → 下部固定の「＋予定」ボタン、編集はボトムシート。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#141312);--card:light-dark(#ffffff,#1e1d1b);--ink:light-dark(#1c1b19,#f1eee7);
+--mute:light-dark(#6d6a63,#a9a59c);--line:light-dark(#e6e2d8,#34322e);--shu:light-dark(#d9381e,#ff6a4d);
+--ai:light-dark(#24406b,#8fb0e6);--soft:light-dark(#f3efe5,#26241f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--shu);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:22px 0 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:900;text-wrap:balance}
+.who{font-size:13px;color:var(--mute)}
+.month{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.month strong{font-size:18px;flex:1}
+.nav{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.today{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.wh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:13px;color:var(--mute);padding-bottom:6px;border-bottom:1px solid var(--line)}
+.wh span:nth-child(6){color:var(--ai)}.wh span:nth-child(7){color:var(--shu)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:4px 0 20px;touch-action:pan-y}
+.day{border:0;background:transparent;border-radius:12px;padding:6px 0 8px;display:grid;justify-items:center;align-content:start;gap:3px;min-height:56px}
+.day .d{font-size:17px;font-weight:700;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}
+.day .dots{height:6px;display:flex;gap:3px}
+.day .dots i{width:6px;height:6px;border-radius:50%;background:var(--shu)}
+.day .dots i.p{background:var(--ai)}
+.day.sat .d{color:var(--ai)}.day.sun .d{color:var(--shu)}
+.day.out{opacity:.35}
+.day.has{background:var(--soft)}
+.day.is-today .d{color:var(--shu);box-shadow:inset 0 0 0 2px var(--shu)}
+.day.sel{background:var(--ink)}
+.day.sel .d{color:var(--bg)}
+.day.sel .dots i{box-shadow:0 0 0 1.5px var(--ink)}
+.day.sel.is-today .d{color:#fff;box-shadow:none;background:var(--shu)}
+h2{font-size:22px;margin:0 0 6px;line-height:1.2}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);align-items:start}
+.edit{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+.body p a{color:var(--ai);text-decoration:underline;word-break:break-all}
+.t{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.t small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:4px}
+.t.all{font-size:16px;padding-top:4px}
+.body b{font-size:17px;display:block;overflow-wrap:anywhere}
+.body p{margin:4px 0 0;color:var(--mute);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px;font-size:13px;color:var(--mute)}
+.tag{padding:1px 8px;border-radius:10px;background:var(--soft)}
+.tag.p{background:var(--ai);color:var(--bg)}
+.ev.done b{text-decoration:line-through;color:var(--mute)}
+.empty{padding:34px 8px;text-align:center;color:var(--mute);border-bottom:1px solid var(--line)}
+.note{margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px}
+.note[hidden]{display:none}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));height:56px;padding:0 28px;border:0;border-radius:28px;background:var(--shu);color:#fff;font-size:17px;font-weight:700;box-shadow:0 8px 24px #0003}
+.fab:disabled{opacity:.4}
+.scrim{position:fixed;inset:0;background:#0007;display:none;z-index:9}
+.scrim.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:620px;background:var(--card);border-radius:20px 20px 0 0;padding:20px max(4vw,18px) max(20px,env(safe-area-inset-bottom));z-index:10;transform:translateY(105%);transition:transform .25s ease;max-height:92vh;overflow:auto}
+.sheet.on{transform:none}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+.sheet h3{margin:0 0 14px;font-size:20px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input[type=text],input[type=date],input[type=time],textarea{width:100%;font-size:16px;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:80px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px;margin:6px 0 0}
+.chk input{width:22px;height:22px;accent-color:var(--shu)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:4px}
+.seg button{min-height:46px;border:0;background:transparent;font-size:15px}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+.acts{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.btn.pri{background:var(--shu);color:#fff;border-color:var(--shu);font-weight:700;flex:1}
+.btn.del{color:var(--shu);border-color:currentColor}
+.err{color:var(--shu);font-size:14px;margin-top:8px;min-height:1em}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:14px;z-index:20;display:none}
+.toast.on{display:block}
+.toast button{border:0;background:transparent;color:var(--shu);font-weight:700;margin-left:10px;min-height:32px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>みんなの予定表</h1>
+    <span class="who" id="who">読み込み中…</span>
+  </header>
+  <div class="month">
+    <button class="nav" id="prev" aria-label="前の月">‹</button>
+    <strong id="mon"></strong>
+    <button class="today" id="tod">今日</button>
+    <button class="nav" id="next" aria-label="次の月">›</button>
+  </div>
+  <div class="wh"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div>
+  <div class="week" id="week"></div>
+  <h2 id="dayT"></h2>
+  <p class="sub" id="dayS"></p>
+  <p class="note" id="note" hidden></p>
+  <ul class="list" id="list"></ul>
+</div>
+
+<button class="fab" id="add">＋ 予定を追加</button>
+<div class="scrim" id="scrim"></div>
+<form class="sheet" id="sheet" aria-label="予定の編集">
+  <h3 id="sh">予定を追加</h3>
+  <label for="fT">タイトル</label>
+  <input type="text" id="fT" maxlength="80" required placeholder="例：歯医者">
+  <div class="row">
+    <div><label for="fD">開始日</label><input type="date" id="fD" required></div>
+    <div><label for="fD2">終了日</label><input type="date" id="fD2" required></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="fA"> 終日</label>
+  <div class="row" id="times">
+    <div><label for="fS">開始</label><input type="time" id="fS"></div>
+    <div><label for="fE">終了</label><input type="time" id="fE"></div>
+  </div>
+  <label for="fN">メモ</label>
+  <textarea id="fN" maxlength="1000" placeholder="場所・持ち物など"></textarea>
+  <label>公開範囲</label>
+  <div class="seg" id="vis">
+    <button type="button" data-v="s" class="on">みんなと共有</button>
+    <button type="button" data-v="p">自分だけ</button>
+  </div>
+  <label class="chk" id="doneRow"><input type="checkbox" id="fX"> 完了にする</label>
+  <p class="err" id="err"></p>
+  <div class="acts">
+    <button type="button" class="btn del" id="del">削除</button>
+    <button type="button" class="btn" id="cancel">閉じる</button>
+    <button type="submit" class="btn pri" id="save">保存</button>
+  </div>
+</form>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo" type="button">元に戻す</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD=['日','月','火','水','木','金','土'];
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const todayK=()=>key(new Date());
+
+let sel=todayK();
+try{const h=location.hash.slice(1);if(/^d\d{8}$/.test(h))sel=h.slice(1,5)+'-'+h.slice(5,7)+'-'+h.slice(7)}catch(e){}
+let shared=[],mine=[],db=null,user=null,uid=null,canWrite=true,names={};
+let editing=null,vis='s',lastDel=null,toastT=0;
+
+function gridStart(k){const d=parse(k);d.setDate(1);d.setDate(1-(d.getDay()+6)%7);return d}
+const linkify=t=>esc(t).replace(/https:\/\/[^\s<>"']+/g,u=>{const c=u.replace(/[).,、。]+$/,'');return `<a href="${c}" target="_blank" rel="noopener noreferrer">${c}</a>`+u.slice(c.length)});
+function all(){return shared.map(e=>({...e,p:false})).concat(mine.map(e=>({...e,p:true})))}
+const ed=e=>e.endDate&&e.endDate>e.date?e.endDate:e.date;
+const multi=e=>ed(e)!==e.date;
+const md=k=>{const d=parse(k);return `${d.getMonth()+1}/${d.getDate()}`};
+const sk=(e,k)=>e.allDay||k!==e.date?'':e.start||'99';
+function byDay(k){return all().filter(e=>e.date<=k&&k<=ed(e)).sort((a,b)=>sk(a,k).localeCompare(sk(b,k))||String(a.title).localeCompare(String(b.title)))}
+function tcol(e,k){
+  if(!multi(e))return{c:e.allDay?' all':'',h:e.allDay?'終日':esc(e.start||'')+(e.end?`<small>〜${esc(e.end)}</small>`:'')};
+  if(e.allDay)return{c:' all',h:'終日'};
+  if(k===e.date)return{c:'',h:esc(e.start||'')+'<small>から</small>'};
+  if(k===ed(e))return{c:'',h:e.end?'〜'+esc(e.end)+'<small>まで</small>':'<small>最終日</small>'};
+  return{c:' all',h:'終日'};
+}
+
+function renderWeek(){
+  const s=gridStart(sel),t=todayK(),m=parse(sel).getMonth();let h='';
+  const last=new Date(parse(sel).getFullYear(),m+1,0),cells=Math.ceil(((last-s)/864e5+1)/7)*7;
+  for(let i=0;i<cells;i++){const d=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i);const k=key(d);
+    const all=byDay(k),evs=all.slice(0,3);
+    h+=`<button class="day${i%7===5?' sat':''}${i%7===6?' sun':''}${d.getMonth()!==m?' out':''}${all.length?' has':''}${k===t?' is-today':''}${k===sel?' sel':''}" data-k="${k}" aria-pressed="${k===sel}" aria-label="${d.getMonth()+1}月${d.getDate()}日 予定${all.length}件">
+      <span class="d">${d.getDate()}</span><span class="dots">${evs.map(e=>`<i class="${e.p?'p':''}"></i>`).join('')}</span></button>`}
+  $('week').innerHTML=h;
+  $('mon').textContent=`${parse(sel).getFullYear()}年${m+1}月`;
+}
+function addMonth(n){const d=parse(sel),y=d.getFullYear(),mm=d.getMonth()+n,dim=new Date(y,mm+1,0).getDate();go(key(new Date(y,mm,Math.min(d.getDate(),dim))))}
+function renderDay(){
+  const d=parse(sel),evs=byDay(sel);
+  $('dayT').textContent=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）${sel===todayK()?' 今日':''}`;
+  $('dayS').textContent=evs.length?`予定 ${evs.length} 件`:'';
+  if(!evs.length){$('list').innerHTML=`<li class="empty">この日の予定はまだありません。<br>下の「＋ 予定を追加」から登録できます。</li>`;return}
+  $('list').innerHTML=evs.map(e=>`<li class="ev${e.done?' done':''}">
+    ${(t=>`<div class="t${t.c}">${t.h}</div>`)(tcol(e,sel))}
+    <div class="body"><b>${esc(e.title)}</b>${e.note?`<p>${linkify(e.note)}</p>`:''}
+    <div class="meta">${multi(e)?`<span class="tag">${md(e.date)}〜${md(ed(e))}</span>`:''}${e.p?'<span class="tag p">自分だけ</span>':`<span class="tag">共有</span><span>${esc(names[e.by]||'')}</span>`}</div></div>${canWrite&&db?`<button type="button" class="edit" data-id="${esc(e.id)}" data-p="${e.p?1:0}" aria-label="「${esc(e.title)}」を編集">編集</button>`:''}</li>`).join('');
+}
+function render(){renderWeek();renderDay();resolveNames()}
+async function resolveNames(){
+  if(!user)return;const ids=[...new Set(shared.map(e=>e.by).filter(Boolean))].filter(i=>!(i in names));
+  if(!ids.length)return;
+  try{const ps=await user.profiles(ids);let ch=false;for(const i of ids){names[i]=(ps?.[i]?.name||'誰か')+' さんが登録';ch=true}if(ch)renderDay()}catch(e){}
+}
+function go(k){sel=k;try{history.replaceState(null,'','#d'+k.replace(/-/g,''))}catch(e){}render()}
+
+$('week').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)go(b.dataset.k)});
+$('prev').onclick=()=>addMonth(-1);
+$('next').onclick=()=>addMonth(1);
+$('tod').onclick=()=>go(todayK());
+let sx=null;$('week').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+$('week').addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60)(dx<0?$('next'):$('prev')).click()});
+addEventListener('keydown',e=>{if(e.key==='Escape')close();if($('sheet').classList.contains('on')||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const d=parse(sel);d.setDate(d.getDate()+(e.key==='ArrowLeft'?-1:1));go(key(d))}});
+
+/* sheet */
+function setVis(v){vis=v;for(const b of $('vis').children)b.classList.toggle('on',b.dataset.v===v)}
+$('vis').onclick=e=>{const b=e.target.closest('button');if(b&&!(editing&&editing.lockVis))setVis(b.dataset.v)};
+$('fD').addEventListener('change',()=>{if(!$('fD2').value||$('fD2').value<$('fD').value)$('fD2').value=$('fD').value});
+$('fA').onchange=()=>{$('times').style.display=$('fA').checked?'none':''};
+function open(ev){
+  editing=ev||null;$('err').textContent='';
+  $('sh').textContent=ev?'予定を編集':'予定を追加';
+  $('fT').value=ev?.title||'';$('fD').value=ev?.date||sel;$('fD2').value=ev?ed(ev):sel;$('fA').checked=!!ev?.allDay;
+  $('fS').value=ev?.start||(ev?'':'10:00');$('fE').value=ev?.end||'';$('fN').value=ev?.note||'';$('fX').checked=!!ev?.done;
+  setVis(ev?.p?'p':'s');$('fA').onchange();
+  $('del').style.display=ev?'':'none';$('doneRow').style.display=ev?'':'none';
+  for(const b of $('vis').children)b.disabled=!!ev;
+  if(!uid)$('vis').children[1].disabled=true;
+  $('scrim').classList.add('on');$('sheet').classList.add('on');
+  setTimeout(()=>$('fT').focus(),50);
+}
+function close(){$('scrim').classList.remove('on');$('sheet').classList.remove('on');editing=null}
+$('add').onclick=()=>open();
+$('cancel').onclick=close;$('scrim').onclick=close;
+$('list').addEventListener('click',e=>{const b=e.target.closest('.edit');if(!b)return;
+  const ev=(b.dataset.p==='1'?mine:shared).find(x=>x.id===b.dataset.id);if(ev)open({...ev,p:b.dataset.p==='1'})});
+
+function col(p){return p?db.collection('data/users/'+uid):db.collection('events')}
+$('sheet').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db){$('err').textContent='保存するにはログインが必要です。';return}
+  const title=$('fT').value.trim(),date=$('fD').value,endDate=$('fD2').value||date,allDay=$('fA').checked,start=allDay?'':$('fS').value,end=allDay?'':$('fE').value;
+  if(!title){$('err').textContent='タイトルを入力してください。';return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){$('err').textContent='日付を選んでください。';return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(endDate)||endDate<date){$('err').textContent='終了日は開始日以降にしてください。';return}
+  if(start&&end&&endDate===date&&end<start){$('err').textContent='終了は開始より後にしてください。';return}
+  const p=editing?editing.p:vis==='p';
+  const body={title,date,endDate,allDay,start,end,note:$('fN').value.trim(),done:$('fX').checked,updated:Date.now(),by:editing?.by||uid||''};
+  $('save').disabled=true;
+  try{
+    if(editing)await col(p).doc(editing.id).set(body);else await col(p).add(body);
+    close();go(date);
+  }catch(er){
+    $('err').textContent=er?.code==='invalid_argument'&&!p?'共有の予定を編集する権限がありません（オーナーに「コントリビューター」以上で共有してもらってください）。':er?.code==='quota_exceeded'?'保存容量がいっぱいです。古い予定を削除してください。':'保存できませんでした。もう一度お試しください。';
+  }finally{$('save').disabled=false}
+});
+$('del').onclick=async()=>{
+  if(!editing||!db)return;const ev=editing;
+  try{await col(ev.p).doc(ev.id).delete();close();
+    lastDel=ev;$('tmsg').textContent=`「${ev.title}」を削除しました`;$('toast').classList.add('on');
+    clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),6000);
+  }catch(er){$('err').textContent='削除できませんでした。'}
+};
+$('undo').onclick=async()=>{if(!lastDel)return;const{id,p,...b}=lastDel;lastDel=null;$('toast').classList.remove('on');
+  try{await col(p).doc(id).set(b)}catch(e){}};
+
+function note(t){$('note').hidden=!t;$('note').textContent=t||''}
+function rows(snap){return snap.docs.filter(d=>d.exists).map(d=>{const x=d.data()||{};return{id:d.id,title:String(x.title||''),date:String(x.date||''),endDate:String(x.endDate||''),allDay:!!x.allDay,start:String(x.start||''),end:String(x.end||''),note:String(x.note||''),done:!!x.done,by:String(x.by||''),updated:x.updated}})}
+
+render();
+(async()=>{
+  try{user=await claude.use('user')}catch(e){}
+  try{db=await claude.use('db')}catch(e){}
+  if(!db){$('who').textContent='閲覧のみ';note('予定を見たり登録したりするには、claude.ai にログインしてこのページを開いてください。');$('add').disabled=true;return}
+  try{uid=await user?.id()}catch(e){}
+  try{const me=await user?.me();$('who').textContent=(me?.name?me.name+' さん':'ログイン中')}catch(e){$('who').textContent='ログイン中'}
+  try{const c=await user?.can('data.write');if(c===false){canWrite=false;$('add').disabled=true;note('この予定表は閲覧のみで共有されています。編集したい場合はオーナーに「コントリビューター」以上の権限を依頼してください。')}}catch(e){}
+  let timer=setTimeout(()=>note('予定を読み込めません。通信状況を確認してください。'),10000);
+  db.collection('events').onSnapshot(s=>{shared=rows(s);if(!s.metadata.fromCache){clearTimeout(timer);if(canWrite)note('')}render()},
+    e=>{clearTimeout(timer);note('共有の予定を読み込めませんでした。')});
+  if(uid)col(true).onSnapshot(s=>{mine=rows(s);render()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
